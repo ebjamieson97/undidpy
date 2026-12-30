@@ -159,6 +159,66 @@ result.coef()     # the ATTs as a Series; coef("sub") for the subaggregate ones
 result.stderror(type="jackknife")
 ```
 
+### Same results as didintpy
+
+If the data can be pooled, `didint()` from [didintpy](https://github.com/ebjamieson97/didintpy) can be used instead. With
+`implementation="region"`, undidpy gives the same results as `didint()` with `ccc="region"`, although no silo shares its data. This
+example repeats [the first example of didintpy](https://github.com/ebjamieson97/didintpy/blob/main/docs/examples.md#running-didint),
+which uses all 51 silos.
+
+Here, the silos compute both implementations (`implementation="both"` in stage one), and `implementation` in stage three sets which
+one is used. Run it in a new folder, because stage three reads all files of the silos in the folder.
+
+```python
+treated = {34: 2000, 57: 1998, 58: 1993, 59: 1997, 61: 1999, 64: 1996, 71: 1991, 72: 1998, 85: 1997, 88: 2000}
+silos = merit["state"].unique()
+
+create_init_csv(silos, 1989, 2000, [treated.get(silo, "control") for silo in silos], filepath=".")
+create_diff_df("init.csv", "yyyy", "year", covariates=["male", "asian", "black"], implementation="both", filepath=".")
+for silo in silos:
+    undid_stage_two("empty_diff_df.csv", silo, merit[merit["state"] == silo], "year", "coll", filepath=".")
+
+result = undid_stage_three(".", covariates=True, implementation="region", nperm=399, seed=1234)
+print(result)
+```
+
+```text
+UNDID results
+  Adoption:        staggered
+  Aggregation:     cohort
+  Weights:         both
+  Covariates:      male, asian, black
+  Implementation:  region
+  Controls:        never-treated silos
+  Periods:         1 year, from 1989 to 2000
+  Standard errors: HC1
+  Permutations:    399
+
+                    ATT        SE   p-value  Jackknife SE  Jackknife p-value  RI p-value
+----------------------------------------------------------------------------------------
+Aggregate ATT    0.0462    0.0077    0.0010        0.0124             0.0005      0.1325
+
+Treatment Time       ATT        SE   p-value  Jackknife SE  Jackknife p-value  RI p-value    Weight
+---------------------------------------------------------------------------------------------------
+1991              0.0553    0.0222    0.0343                                       0.4775    0.2018
+1993              0.0504    0.0162    0.0169                                       0.5450    0.1915
+1996              0.0424    0.0256    0.1725                                       0.5450    0.0757
+1997              0.0607    0.0236    0.0370        0.0329             0.0708      0.2675    0.3211
+1998              0.0398    0.0407    0.3725        0.0813             0.6266      0.5875    0.1086
+1999              0.0017    0.0035    0.7073                                       0.9750    0.0355
+2000             -0.0253    0.0333    0.5862        0.0971             0.7953      0.7750    0.0658
+```
+
+The estimates and standard errors are those in the didintpy example, also for each treatment time. The RI p-values differ a little,
+because the two packages draw different permutations.
+
+| | ATT | Standard error | Jackknife standard error |
+|---|---|---|---|
+| `didint()` with `ccc="region"` | 0.0462414 | 0.0076988 | 0.0123516 |
+| `undid_stage_three()` with `implementation="region"` | 0.0462414 | 0.0076988 | 0.0123516 |
+
+`implementation="blended"` uses the same files and gives an aggregate ATT of 0.0429.
+
 ## Plots
 
 `result.plot()` draws three kinds of plots. Each returns a Matplotlib figure. With covariates, the plots show covariate-adjusted
