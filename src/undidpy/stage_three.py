@@ -150,6 +150,8 @@ def undid_stage_three(dir_path, agg="cohort", weights=None, covariates=False, no
     treated_silos = [] if diff_df is None else diff_df["silo_name"][diff_df["treat"] == 1].tolist()
     treated_silos += [] if trends is None else trends["silo_name"][trends["treatment_date"].notna()].tolist()
     treated_silos = list(dict.fromkeys(treated_silos))
+    silos = {silo for table in (diff_df, trends) if table is not None for silo in table["silo_name"]}
+    only, omit = match_silos(only, "only", silos), match_silos(omit, "omit", silos)
     diff_df, trends = (select_silos(table, only, omit) for table in (diff_df, trends))
     if (diff_df is None or len(diff_df) == 0) and (trends is None or len(trends) == 0):
         raise UndidError("No data remaining after applying 'only' and 'omit'. Check that the silo names match those in the data.")
@@ -284,15 +286,27 @@ def parse_policies(treated_policies, treated_silos, by_policy):
 # Section 3: Checks of the CSV files                                                      #
 ###########################################################################################
 
+def match_silos(names, argument, silos):
+
+    # The names in `only` or `omit` as text, with a warning about names that are not in the data
+    if names is None:
+        return None
+    names = [label(name) for name in as_list(names)]
+    unknown = [name for name in names if name not in silos]
+    if unknown:
+        warn(f"The following names in '{argument}' are not silos in the data: {join(unknown)}")
+    return names
+
+
 def select_silos(table, only, omit):
 
     # The rows of the silos in `only` and not in `omit`
     if table is None:
         return None
     if only is not None:
-        table = table[table["silo_name"].isin([label(name) for name in as_list(only)])]
+        table = table[table["silo_name"].isin(only)]
     if omit is not None:
-        table = table[~table["silo_name"].isin([label(name) for name in as_list(omit)])]
+        table = table[~table["silo_name"].isin(omit)]
     return table.reset_index(drop=True)
 
 

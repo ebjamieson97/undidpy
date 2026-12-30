@@ -62,7 +62,10 @@ def read_csv(path):
         table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     except (ValueError, pd.errors.ParserError) as error:
         raise UndidError(f"The file {path} could not be read: {error}") from None
-    return table.apply(lambda column: column.str.strip())
+    table = table.apply(lambda column: column.str.strip())
+
+    # Spreadsheet programs can add empty rows
+    return table[(table != "").any(axis=1)].reset_index(drop=True)
 
 
 def numbers(column):
@@ -105,12 +108,27 @@ def files_in(folder, prefix):
     return [os.path.join(folder, name) for name in sorted(os.listdir(folder)) if name.startswith(prefix) and name.endswith(".csv")]
 
 
+def check_repeated_silos(tables, paths):
+
+    # A silo in more than one of the files that are combined, such as a file and a second download of it, is an error
+    files = {}
+    for table, path in zip(tables, paths):
+        for silo in table["silo_name"].unique():
+            files.setdefault(silo, []).append(os.path.basename(path))
+    for silo, names in files.items():
+        if len(names) > 1:
+            raise UndidError(f"The silo {silo} is in more than one CSV file: {join(names)}. Keep only one of them in the folder.")
+
+
 def combine_diff_data(folder):
 
     # All filled diff_df files in a folder as one table, or None if there are none. Files for common adoption, which
     # earlier versions of the R and Stata packages wrote, are left out.
-    tables = [read_diff_df(path) for path in files_in(folder, "filled_diff_df_")]
-    tables = [table for table in tables if "common_treatment_time" not in table.columns]
+    paths = files_in(folder, "filled_diff_df_")
+    tables = [read_diff_df(path) for path in paths]
+    staggered = ["common_treatment_time" not in table.columns for table in tables]
+    tables, paths = ([item for item, keep in zip(items, staggered) if keep] for items in (tables, paths))
+    check_repeated_silos(tables, paths)
     return pd.concat(tables, ignore_index=True) if tables else None
 
 
@@ -120,7 +138,9 @@ def combine_trends_data(folder, covariates):
     paths = files_in(folder, "trends_data_")
     if not paths:
         return None
-    trends = pd.concat([read_csv(path) for path in paths], ignore_index=True).fillna("NA")
+    tables = [read_csv(path) for path in paths]
+    check_repeated_silos(tables, paths)
+    trends = pd.concat(tables, ignore_index=True).fillna("NA")
     date_format = trends["date_format"].iloc[0]
     trends["time_label"] = trends["time"]
     trends["time"] = parse_dates(trends["time"], date_format)

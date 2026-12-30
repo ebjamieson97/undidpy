@@ -117,6 +117,28 @@ def test_only_and_omit():
     assert undid_stage_three(STAGGERED, nperm=1, omit=["71", "58", "64", "57"]).specs.adoption == "common"
 
 
+def test_unknown_names_in_only_and_omit():
+    with pytest.warns(UndidWarning, match="names in 'omit' are not silos in the data: 72"):
+        omitted = undid_stage_three(STAGGERED, nperm=1, omit=[72, 73])
+    assert omitted.coef()["ATT"] == undid_stage_three(STAGGERED, nperm=1, omit=73).coef()["ATT"]
+
+
+@pytest.mark.parametrize("kind", ["filled_diff_df", "trends_data"])
+def test_second_copy_of_a_file(tmp_path, kind):
+    for path in STAGGERED.glob("*.csv"):
+        shutil.copy(path, tmp_path)
+    shutil.copy(STAGGERED / f"{kind}_71.csv", tmp_path / f"{kind}_71 (1).csv")
+    with pytest.raises(UndidError, match=rf"The silo 71 is in more than one CSV file: {kind}_71 \(1\).csv, {kind}_71.csv"):
+        undid_stage_three(tmp_path, nperm=1)
+
+
+def test_empty_rows_in_the_files(tmp_path):
+    for path in STAGGERED.glob("*.csv"):
+        text = path.read_text(encoding="utf-8")
+        (tmp_path / path.name).write_text(text + "," * text.split("\n")[0].count(",") + "\n", encoding="utf-8")
+    assert undid_stage_three(tmp_path, nperm=1).coef()["ATT"] == undid_stage_three(STAGGERED, nperm=1).coef()["ATT"]
+
+
 def test_region_needs_only_the_trends_data(tmp_path):
     for path in STAGGERED.glob("trends_data_*.csv"):
         shutil.copy(path, tmp_path)
