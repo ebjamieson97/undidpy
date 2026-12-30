@@ -74,7 +74,7 @@ def test_weights_default_to_the_choice_of_stage_one(tmp_path):
     assert default.coef().tolist() == pytest.approx(chosen.coef().tolist())
     for file in tmp_path.glob("trends_data_*.csv"):
         pd.read_csv(file, dtype=str, keep_default_na=False).drop(columns="weights").to_csv(file, index=False)
-    assert undid_stage_three(tmp_path, verbose=None).specs.weights == "both"
+    assert undid_stage_three(tmp_path, verbose=None).specs.weights == "none"
 
 
 def test_seed():
