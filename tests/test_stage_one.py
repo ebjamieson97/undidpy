@@ -100,3 +100,10 @@ def test_files_go_to_a_temporary_folder_by_default(tmp_path, monkeypatch):
     data = pd.DataFrame({"year": [2000, 2001, 2002, 2003, 2004] * 2, "y": range(10)})
     undid_stage_two(tmp_path / "empty_diff_df.csv", "a", data, "year", "y")
     assert {file.name for file in tmp_path.iterdir()} == {"init.csv", "empty_diff_df.csv", "trends_data_a.csv"}
+
+
+@pytest.mark.parametrize("implementation", ["both", "all", ["blended", "region"]])
+def test_ways_to_ask_for_both_implementations(implementation, tmp_path):
+    create_init_csv(["a", "b", "c"], "2000", "2004", ["2002", "2003", "control"], filepath=tmp_path)
+    table = create_diff_df(tmp_path / "init.csv", "yyyy", "year", implementation=implementation, filepath=tmp_path)
+    assert set(table["implementation"]) == {"blended;region"}

@@ -209,7 +209,7 @@ def parse_implementation(implementation):
 
     # The implementations as they are written to the CSV file, separated by semicolons
     chosen = [name.strip().lower() if isinstance(name, str) else name for name in as_list(implementation)]
-    if chosen == ["both"]:
+    if chosen in (["both"], ["all"]):
         chosen = ["blended", "region"]
     if not chosen or any(name not in ("blended", "region") for name in chosen):
         raise UndidError('\'implementation\' must be "blended", "region", or "both".')
