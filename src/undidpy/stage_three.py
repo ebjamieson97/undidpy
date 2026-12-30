@@ -169,6 +169,12 @@ def undid_stage_three(dir_path, agg="cohort", weights=None, covariates=False, no
             raise UndidError(f'No filled diff_df CSV files found in: {dir_path}. They are needed for implementation="blended". '
                              'implementation="region" only needs the trends data.')
 
+    check_same_periods(trends)
+    if use_trends:
+        warn_missing_files(diff_df, trends, "filled_diff_df", "trends_data")
+    else:
+        warn_missing_files(trends, diff_df, "trends_data", "filled_diff_df")
+
     # Policies, and the weights that can be used
     by_policy = is_policy_agg(agg)
     policies = parse_policies(treated_policies, treated_silos, by_policy)
@@ -222,7 +228,7 @@ def undid_stage_three(dir_path, agg="cohort", weights=None, covariates=False, no
     else:
         first, last = format_dates([trends["time"].min(), trends["time"].max()], date_format)
     specs = {"agg": agg, "adoption": adoption, "implementation": implementation, "weights": weights,
-             "covariates": source["covariates"].iloc[0].split(";") if covariates else [], "notyet": notyet, "hc": hc,
+             "covariates": used_covariates(source) if covariates else [], "notyet": notyet, "hc": hc,
              "period": source["freq"].iloc[0], "start_date": first, "end_date": last, "nperm": results["nperm"], "seed": seed,
              "combine_policies": pool is not None, "policy_weighting": policy_weighting, "date_format": date_format}
     return build_result(results, specs, prepared, None if use_trends else diff_df, trends)
@@ -325,6 +331,47 @@ def check_trends(trends, covariates, folder):
     if not trends["treatment_date"].dropna().isin(trends["time"]).all():
         raise UndidError("No period in the trends data CSV files starts at the treatment time. The silos need to run stage two with "
                          "a current version.")
+
+
+def check_same_periods(trends):
+
+    # Were the files of all silos made with the same empty_diff_df.csv? They then have the same length of a period, and the same
+    # periods between the first and the last one that they share. (Files from undidR 3 are not compared.)
+    if trends is None or "implementation" not in trends.columns:
+        return
+    trends = trends[trends["implementation"] != "NA"]
+    periods = {silo: (rows["freq"].iloc[0], tuple(np.unique(rows["time"].to_numpy())))
+               for silo, rows in trends.groupby("silo_name", sort=False)}
+    if not periods:
+        return
+    usual_freq, usual = max(periods.values(), key=list(periods.values()).count)
+
+    def differs(freq, own):
+        first, last = max(own[0], usual[0]), min(own[-1], usual[-1])
+        return freq != usual_freq or ([t for t in own if first <= t <= last] != [t for t in usual if first <= t <= last])
+
+    different = [silo for silo, (freq, own) in periods.items() if differs(freq, own)]
+    if different:
+        raise UndidError("The files of the following silos were made with another empty_diff_df.csv than those of the other silos, as they "
+                         f"have other periods: {join(different)}. All silos need to run undid_stage_two() with the same "
+                         "empty_diff_df.csv.")
+
+
+def warn_missing_files(table, used, name, used_name):
+
+    # Silos that have only one of the two kinds of files, and not the one that is used
+    if table is None:
+        return
+    absent = [silo for silo in table["silo_name"].unique() if silo not in set(used["silo_name"])]
+    if absent:
+        warn(f"The following silos have a {name} CSV file but no {used_name} CSV file in the folder, so they are left out: {join(absent)}")
+
+
+def used_covariates(source):
+
+    # The covariates, from a silo that ran stage two with covariates
+    listed = [text for text in source["covariates"] if text not in ("none", "NA", "")]
+    return listed[0].split(";") if listed else []
 
 
 def available_weights(weights, diff_df):

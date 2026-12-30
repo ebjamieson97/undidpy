@@ -41,10 +41,30 @@ def test_implementation_can_be_a_list(tmp_path):
     (["a", "b"], ["2002", "2003"], "control"),
     (["a", "b"], ["control", "control"], "date"),
     (["a", "b"], ["2002m1", "control"], "same date format"),
+    (["a/b", "c"], ["2002", "control"], "names have a slash: a/b"),
 ])
 def test_errors_of_create_init_csv(silos, times, message, tmp_path):
     with pytest.raises(UndidError, match=message):
         create_init_csv(silos, "2000", "2004", times, filepath=tmp_path)
+
+
+def test_dates_with_one_digit_and_covariates_with_commas(tmp_path):
+    path = tmp_path / "init.csv"
+    path.write_text('silo_name,start_time,end_time,treatment_time,covariates\na,1/1/2010,12/31/2017,7/1/2013,"age, educ"\n'
+                    "b,1/1/2010,12/31/2017,10/15/2014,\nc,1/1/2010,12/31/2017,control,\n", encoding="utf-8")
+    diff_df = create_diff_df(path, "mm/dd/yyyy", "year", filepath=tmp_path)
+    assert diff_df["gvar"].iloc[0] == "01/01/2014" and set(diff_df["covariates"]) == {"age;educ"}
+
+
+@pytest.mark.parametrize("content, message", [
+    (b"silo_name;start_time\na;2000\n", "semicolons between the values"),
+    (b"silo_name,start_time\nQu\xe9bec,2000\n", "not saved as UTF-8"),
+    (b"Silo,Start\na,2000\n", "must have the columns"),
+])
+def test_files_that_cannot_be_read(content, message, tmp_path):
+    (tmp_path / "init.csv").write_bytes(content)
+    with pytest.raises(UndidError, match=message):
+        create_diff_df(tmp_path / "init.csv", "yyyy", "year", filepath=tmp_path)
 
 
 def test_errors_about_the_file(tmp_path):

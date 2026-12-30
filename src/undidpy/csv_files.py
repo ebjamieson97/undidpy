@@ -18,6 +18,7 @@ SHARED_COLUMNS = ["silo_name", "treat", "start_time", "end_time", "weights", "di
                   "diff_estimate_covariates", "diff_var_covariates", "covariates", "date_format", "freq", "n", "n_t",
                   "anonymize_size"]
 STAGGERED_COLUMNS = ["gvar", "diff_times", "gt", "RI"]
+TRENDS_COLUMNS = ["silo_name", "treatment_time", "time", "mean_outcome", "covariates", "date_format", "freq", "n"]
 
 # How missing values are written: by R and this package, and by Julia
 MISSING = ("NA", "missing", "NaN", "")
@@ -59,7 +60,14 @@ def read_csv(path):
     if not os.path.isfile(path):
         raise UndidError(f"The file {path} could not be found.")
     try:
+        with open(path, encoding="utf-8-sig") as file:
+            header = file.readline()
+        if ";" in header and "," not in header:
+            raise UndidError(f"The file {path} has semicolons between the values instead of commas. Save it as a CSV file with commas.")
         table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise UndidError(f"The file {path} is not saved as UTF-8, so its accents cannot be read. In Excel, save it as "
+                         '"CSV UTF-8".') from None
     except (ValueError, pd.errors.ParserError) as error:
         raise UndidError(f"The file {path} could not be read: {error}") from None
     table = table.apply(lambda column: column.str.strip())
@@ -71,7 +79,13 @@ def read_csv(path):
 def numbers(column):
 
     # A column of text as numbers, NaN for missing values
-    return np.array([np.nan if text in MISSING else float(text) for text in column], dtype=float)
+    def number(text):
+        try:
+            return np.nan if text in MISSING else float(text)
+        except ValueError:
+            raise UndidError(f"The column {column.name} has a value that is not a number: {text!r}") from None
+
+    return np.array([number(text) for text in column], dtype=float)
 
 
 def read_diff_df(path):
@@ -139,6 +153,10 @@ def combine_trends_data(folder, covariates):
     if not paths:
         return None
     tables = [read_csv(path) for path in paths]
+    for table, path in zip(tables, paths):
+        absent = [name for name in TRENDS_COLUMNS if name not in table.columns]
+        if absent:
+            raise UndidError(f"{path} is not a trends data CSV file: it has no column {join(absent)}.")
     check_repeated_silos(tables, paths)
     trends = pd.concat(tables, ignore_index=True).fillna("NA")
     date_format = trends["date_format"].iloc[0]

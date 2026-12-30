@@ -93,11 +93,23 @@ def check_init(init):
     if control.all():
         raise UndidError('At least one treatment time must be a date instead of "control".')
 
-    # Dates in the same format have separators in the same places. Months such as 2000m1 can have one or two digits.
+    slashes = [name for name in init["silo_name"] if "/" in name or "\\" in name]
+    if slashes:
+        raise UndidError(f"The following silo names have a slash: {join(slashes)}. The names are used as file names, so they cannot "
+                         "contain / or \\.")
+
+    # Dates in the same format have the same separators. Days and months can have one or two digits, such as 1/1/2000.
     dates = [init["start_time"].iloc[0], init["end_time"].iloc[0], *init["treatment_time"][~control]]
-    patterns = {re.sub(r"[A-Za-z]", "a", re.sub(r"\d", "0", re.sub(r"^(\d{4}m)(\d)$", r"\g<1>0\2", date))) for date in dates}
+    patterns = {re.sub(r"[A-Za-z]", "a", re.sub(r"\d", "0", re.sub(r"(?<!\d)\d{1,2}(?!\d)", "0", date))) for date in dates}
     if len(patterns) > 1:
         raise UndidError("All dates must be written in the same date format.")
+
+
+def covariate_list(text):
+
+    # The covariates in an init.csv, which can be separated by semicolons or by commas, as "a;b"
+    names = [name.strip() for name in text.split(";" if ";" in text else ",")]
+    return ";".join(name for name in names if name)
 
 
 ###########################################################################################
@@ -117,7 +129,7 @@ def create_diff_df(init_filepath, date_format, freq, covariates=None, freq_multi
     freq : {"year", "month", "week", "day"}
         The length of a period.
     covariates : str or list of str, optional
-        The names of the covariates. Defaults to those in the ``init.csv``.
+        The names of the covariates. Defaults to those in the column ``covariates`` of the ``init.csv``, separated by semicolons.
     freq_multiplier : int, optional
         The number of years, months, weeks or days in a period, if it is more than one. For example,
         ``freq="year", freq_multiplier=2`` gives periods of two years.
@@ -185,7 +197,7 @@ def create_diff_df(init_filepath, date_format, freq, covariates=None, freq_multi
     warn_shared_period(init["silo_name"].to_numpy(), treatment, g)
 
     if covariates is None:
-        covariates = init["covariates"].iloc[0] if "covariates" in init.columns else ""
+        covariates = covariate_list(init["covariates"].iloc[0]) if "covariates" in init.columns else ""
     else:
         covariates = ";".join(str(name) for name in as_list(covariates))
     shared = {"start_time": init["start_time"].iloc[0], "end_time": init["end_time"].iloc[0], "weights": weights,

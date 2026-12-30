@@ -139,6 +139,55 @@ def test_empty_rows_in_the_files(tmp_path):
     assert undid_stage_three(tmp_path, nperm=1).coef()["ATT"] == undid_stage_three(STAGGERED, nperm=1).coef()["ATT"]
 
 
+def copy_files(folder, *leave_out):
+    for path in STAGGERED.glob("*.csv"):
+        if path.name not in leave_out:
+            shutil.copy(path, folder)
+
+
+def test_silo_with_only_one_of_its_files(tmp_path):
+    copy_files(tmp_path, "filled_diff_df_58.csv")
+    with pytest.warns(UndidWarning, match="a trends_data CSV file but no filled_diff_df CSV file in the folder, so they are left out: 58"):
+        result = undid_stage_three(tmp_path, nperm=1)
+    assert result.coef()["ATT"] == undid_stage_three(STAGGERED, nperm=1, omit=58).coef()["ATT"]
+
+
+def test_silo_without_trends_data(tmp_path):
+    copy_files(tmp_path, "trends_data_58.csv")
+    with pytest.warns(UndidWarning, match="no trends_data CSV file in the folder, so they are left out: 58"):
+        undid_stage_three(tmp_path, implementation="region", nperm=1)
+
+
+def test_silo_with_other_periods(tmp_path):
+    copy_files(tmp_path)
+    path = tmp_path / "trends_data_58.csv"
+    trends = pd.read_csv(path)
+    trends[trends["time"] > 1990].to_csv(path, index=False)         # (fewer years at the start are not a problem)
+    undid_stage_three(tmp_path, nperm=1)
+    trends[trends["time"] % 2 == 1].assign(freq="2 years").to_csv(path, index=False)
+    with pytest.raises(UndidError, match="made with another empty_diff_df.csv .* other periods: 58"):
+        undid_stage_three(tmp_path, nperm=1)
+    undid_stage_three(tmp_path, nperm=1, omit=58)
+
+
+def test_files_that_cannot_be_used(tmp_path):
+    copy_files(tmp_path)
+    (tmp_path / "trends_data_summary.csv").write_text("name,mean\na,1\n", encoding="utf-8")
+    with pytest.raises(UndidError, match="trends_data_summary.csv is not a trends data CSV file: it has no column silo_name"):
+        undid_stage_three(tmp_path)
+    trends = pd.read_csv(STAGGERED / "trends_data_58.csv", dtype=str)
+    trends.assign(silo_name="new", n="n/a").to_csv(tmp_path / "trends_data_summary.csv", index=False)
+    with pytest.raises(UndidError, match="column n has a value that is not a number: 'n/a'"):
+        undid_stage_three(tmp_path)
+
+
+def test_covariates_of_a_silo_that_used_them(tmp_path):
+    copy_files(tmp_path)
+    path = tmp_path / "trends_data_23.csv"
+    path.write_text(path.read_text(encoding="utf-8").replace("asian;black;male", "none"), encoding="utf-8")
+    assert undid_stage_three(tmp_path, nperm=1, covariates=True).specs.covariates == ["asian", "black", "male"]
+
+
 def test_region_needs_only_the_trends_data(tmp_path):
     for path in STAGGERED.glob("trends_data_*.csv"):
         shutil.copy(path, tmp_path)
