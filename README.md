@@ -230,7 +230,7 @@ outcomes.
 result.plot()
 ```
 
-![Parallel trends plot](docs/figures/conditional.png)
+![Parallel trends plot](https://raw.githubusercontent.com/ebjamieson97/undidpy/main/docs/figures/conditional.png)
 
 **Changes since the pre-treatment period**: every treated silo next to its control silos (only for staggered adoption). If the trends
 were parallel, the lines should be close to each other before treatment.
@@ -239,7 +239,7 @@ were parallel, the lines should be close to each other before treatment.
 result.plot("conditional2", treated_silos=[71, 58, 64])
 ```
 
-![Changes since the pre-treatment period](docs/figures/conditional2.png)
+![Changes since the pre-treatment period](https://raw.githubusercontent.com/ebjamieson97/undidpy/main/docs/figures/conditional2.png)
 
 **Event study**: the mean outcome of the treated silos by period relative to treatment. Confidence intervals are only drawn for
 estimates from at least three silos.
@@ -248,7 +248,7 @@ estimates from at least three silos.
 result.plot("event", event_window=(-5, 5))
 ```
 
-![Event study plot](docs/figures/event.png)
+![Event study plot](https://raw.githubusercontent.com/ebjamieson97/undidpy/main/docs/figures/event.png)
 
 ## References
 
