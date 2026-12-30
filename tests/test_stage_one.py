@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 from helpers import COMMON, STAGGERED, TREATED
 
-from undidpy import UndidError, UndidWarning, create_diff_df, create_init_csv, undid_date_formats
+from undidpy import UndidError, UndidWarning, create_diff_df, create_init_csv, undid_date_formats, undid_stage_two
 
 
 def read(path):
@@ -91,3 +91,12 @@ def test_date_formats(tmp_path):
         create_init_csv(["a", "b"], start, end, [treatment, "control"], filepath=tmp_path)
         diff_df = create_diff_df(tmp_path / "init.csv", date_format, "year", filepath=tmp_path)
         assert treatment in read(tmp_path / "empty_diff_df.csv").loc[0].tolist() and len(diff_df) == 2
+
+
+def test_files_go_to_a_temporary_folder_by_default(tmp_path, monkeypatch):
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    create_init_csv(["a", "b"], "2000", "2004", ["2002", "control"])
+    create_diff_df(tmp_path / "init.csv", "yyyy", "year")
+    data = pd.DataFrame({"year": [2000, 2001, 2002, 2003, 2004] * 2, "y": range(10)})
+    undid_stage_two(tmp_path / "empty_diff_df.csv", "a", data, "year", "y")
+    assert {file.name for file in tmp_path.iterdir()} == {"init.csv", "empty_diff_df.csv", "trends_data_a.csv"}

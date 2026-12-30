@@ -6,6 +6,7 @@
 
 import csv
 import os
+import tempfile
 
 import numpy as np
 import pandas as pd
@@ -24,10 +25,10 @@ MISSING = ("NA", "missing", "NaN", "")
 
 def output_path(folder, filename):
 
-    # The path of a CSV file that is about to be written. The default folder is the current one.
+    # The path of a CSV file that is about to be written. The default folder is the temporary one of the system.
     if not isinstance(filename, str) or not filename.endswith(".csv"):
         raise UndidError("The filename must be a string that ends in .csv.")
-    folder = os.getcwd() if folder is None else os.fspath(folder)
+    folder = tempfile.gettempdir() if folder is None else os.fspath(folder)
     if not os.path.isdir(folder):
         raise UndidError(f"The folder {folder} does not exist.")
     return os.path.join(folder, filename)

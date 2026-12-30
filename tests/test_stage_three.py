@@ -63,6 +63,20 @@ def test_defaults():
     assert result.sub["weight"].sum() == pytest.approx(1)
 
 
+def test_weights_default_to_the_choice_of_stage_one(tmp_path):
+    for file in STAGGERED.glob("*.csv"):
+        table = pd.read_csv(file, dtype=str, keep_default_na=False)
+        if "weights" in table:
+            table["weights"] = "none"
+        table.to_csv(tmp_path / file.name, index=False)
+    default, chosen = undid_stage_three(tmp_path, verbose=None), undid_stage_three(STAGGERED, weights="none", verbose=None)
+    assert default.specs.weights == "none"
+    assert default.coef().tolist() == pytest.approx(chosen.coef().tolist())
+    for file in tmp_path.glob("trends_data_*.csv"):
+        pd.read_csv(file, dtype=str, keep_default_na=False).drop(columns="weights").to_csv(file, index=False)
+    assert undid_stage_three(tmp_path, verbose=None).specs.weights == "both"
+
+
 def test_seed():
     state = np.random.get_state()[1].copy()
     first, second = (undid_stage_three(STAGGERED, seed=5, nperm=500) for _ in range(2))

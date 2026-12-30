@@ -172,7 +172,9 @@ def undid_stage_three(dir_path, agg="cohort", weights=None, covariates=False, no
     policies = parse_policies(treated_policies, treated_silos, by_policy)
     pool = policy_weighting if by_policy and combine_policies else None
     if weights is None:
-        weights = check_option(source["weights"].iloc[0], "weights", ("none", "diff", "att", "both"))
+        # (files of earlier versions may not have the choice of stage one)
+        known = [value for value in source.get("weights", []) if value in ("none", "diff", "att", "both")]
+        weights = known[0] if known else "both"
     date_format = source["date_format"].iloc[0]
 
     # The differences of the silos under staggered adoption

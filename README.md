@@ -28,7 +28,7 @@ The `plot` extra installs Matplotlib, which is only needed for the plots. The pa
 | Two | every silo | `undid_stage_two()` | `filled_diff_df_{silo}.csv` and `trends_data_{silo}.csv`, which are sent back |
 | Three | the coordinator | `undid_stage_three()` | the results |
 
-Files are saved in the current folder. Use `filepath` to choose another one.
+Files are saved in a temporary folder unless `filepath` gives another one. The example uses the current folder, `filepath="."`.
 
 The example uses individual-level data on college attendance in U.S. states, some of which adopted a merit scholarship. Every state
 is a silo.
@@ -47,8 +47,9 @@ init = create_init_csv(
     start_times=1989,
     end_times=2000,
     treatment_times=[treated.get(silo, "control") for silo in silos],
+    filepath=".",
 )
-create_diff_df("init.csv", date_format="yyyy", freq="year", covariates=["asian", "black", "male"])
+create_diff_df("init.csv", date_format="yyyy", freq="year", covariates=["asian", "black", "male"], filepath=".")
 init.head(3)
 ```
 
@@ -78,7 +79,7 @@ import pandas as pd
 merit = pd.read_csv("https://raw.githubusercontent.com/ebjamieson97/DiDInt.jl/main/test/data/merit.csv")
 for silo in silos:
     silo_data = merit[merit["state"] == silo]
-    undid_stage_two("empty_diff_df.csv", silo, silo_data, time_column="year", outcome_column="coll")
+    undid_stage_two("empty_diff_df.csv", silo, silo_data, time_column="year", outcome_column="coll", filepath=".")
 ```
 
 The time column can have dates, years as numbers, or strings (then also give `silo_date_format`). Covariates that are not numbers are

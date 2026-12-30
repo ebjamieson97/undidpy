@@ -38,7 +38,7 @@ def create_init_csv(silo_names, start_times, end_times, treatment_times, covaria
     filename : str, default "init.csv"
         The name of the CSV file.
     filepath : str, optional
-        The folder to save it in. Defaults to the current folder.
+        The folder to save it in. Defaults to a temporary folder.
 
     Returns
     -------
@@ -128,7 +128,7 @@ def create_diff_df(init_filepath, date_format, freq, covariates=None, freq_multi
     filename : str, default "empty_diff_df.csv"
         The name of the CSV file.
     filepath : str, optional
-        The folder to save it in. Defaults to the current folder.
+        The folder to save it in. Defaults to a temporary folder.
     implementation : {"blended", "region", "both"}, default "blended"
         How the covariates enter under staggered adoption (see Notes).
 

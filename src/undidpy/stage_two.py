@@ -64,7 +64,7 @@ def undid_stage_two(empty_diff_filepath, silo_name, silo_df, time_column, outcom
     consider_covariates : bool, default True
         If False, nothing is computed with covariates.
     filepath : str, optional
-        The folder to save the CSV files in. Defaults to the current folder.
+        The folder to save the CSV files in. Defaults to a temporary folder.
     anonymize_weights : bool, default False
         If True, the numbers of observations in the CSV files are rounded to multiples of `anonymize_size`.
     anonymize_size : int, default 5

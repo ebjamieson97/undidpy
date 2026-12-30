@@ -24,14 +24,15 @@ with tempfile.TemporaryDirectory() as folder:
     silos = [*treated, *controls]
 
     init = create_init_csv(silo_names=silos, start_times=1989, end_times=2000,
-                           treatment_times=[treated.get(silo, "control") for silo in silos])
+                           treatment_times=[treated.get(silo, "control") for silo in silos], filepath=".")
     print(init.head(3))
-    create_diff_df("init.csv", date_format="yyyy", freq="year", covariates=["asian", "black", "male"])
+    create_diff_df("init.csv", date_format="yyyy", freq="year", covariates=["asian", "black", "male"], filepath=".")
 
     merit = pd.read_csv(SOURCE)
     for silo in silos:
         silo_data = merit[merit["state"] == silo]
-        stage_two = undid_stage_two("empty_diff_df.csv", silo, silo_data, time_column="year", outcome_column="coll")
+        stage_two = undid_stage_two("empty_diff_df.csv", silo, silo_data, time_column="year", outcome_column="coll",
+                                    filepath=".")
         if silo == 71:
             print(stage_two.trends_data[["silo_name", "treatment_time", "time", "mean_outcome", "lambda_covariates", "n"]].head(3))
 
